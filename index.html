@@ -63,6 +63,8 @@ p{font-size:18px;line-height:1.4;margin:6px 0}
 .opt.bad{background:var(--red)!important;animation:shake .35s;opacity:.6}
 .opt svg{max-width:100%;height:auto}
 .opts.long{grid-template-columns:1fr}.opts.long .opt{font-size:19px;min-height:58px;text-align:left;justify-content:flex-start;padding:10px 14px}
+.nameIn{width:100%;font-size:26px;font-family:inherit;font-weight:bold;padding:12px;border-radius:12px;border:3px solid #000;text-align:center;margin:10px 0;user-select:text;-webkit-user-select:text}
+.res{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:19px;margin:10px 0}.res b{text-align:right}
 .revtag{background:#f08c00;color:#000;border-radius:10px;padding:2px 8px;font-size:14px;margin-left:6px}
 .revbox{background:#f08c0022;border:2px dashed #f08c00;border-radius:12px;padding:8px 10px;font-size:16px;margin-top:8px}
 .expl{margin-top:12px;background:#fff3bf;color:#212529;border:3px solid #000;border-radius:12px;padding:10px 12px;font-size:19px;font-weight:bold}
@@ -148,7 +150,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ================= SAUVEGARDE ================= */
 const KEY='casseBanqueSavoir_v1';
-const DEF=()=>({coins:0,bills:0,gems:0,stage:0,car:{armor:0,cannon:0,engine:0},allies:[],cats:[],dogs:[],sound:true,tuto:false,rev:{},cur:null,pdiff:1,veh:['bolide'],ride:'bolide'});
+const DEF=()=>({coins:0,bills:0,gems:0,stage:0,car:{armor:0,cannon:0,engine:0},allies:[],cats:[],dogs:[],sound:true,tuto:false,rev:{},cur:null,pdiff:1,veh:['bolide'],ride:'bolide',name:'',testDone:false,tests:[],outbox:[]});
 let S;
 function load(){S=DEF();try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)Object.assign(S,d)}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -428,7 +430,7 @@ function title(){hush();main.innerHTML=`<div class="panel"><div class="hero">�
  $('#play').onclick=()=>{ac();goFS();plan()};
  $('#reset').onclick=e=>{if(e.target.dataset.sure){const snd=S.sound;S=DEF();S.sound=snd;save();hud();title()}else{e.target.dataset.sure=1;e.target.textContent='Sûr ? Tout sera effacé. Touche encore.';e.target.classList.add('red')}}}
 
-const VERSION='Version 10 — 6 décembre 2026';
+const VERSION='Version 11 — 6 décembre 2026';
 function fsOK(){const d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&!window.matchMedia('(display-mode: standalone)').matches}
 function goFS(){try{const d=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement)return;const r=(d.requestFullscreen||d.webkitRequestFullscreen);if(r){const pr=r.call(d);if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){}}
 function saveScreen(){const code=btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({},S,{cur:null})))));
@@ -452,8 +454,9 @@ function plan(){hush();toTop();
  <div class="panel"><h2>🗺️ Le plan de la banque</h2><p style="font-size:16px">Chaque salle = 6 questions, puis le garage, puis la fuite ! La dernière fuite : le Commissaire et son camion blindé.</p>
  <div class="rooms">${ROOMS.map((r,i)=>{const done=i<S.stage,now=i===S.stage,lock=i>S.stage;
    return `<button class="room ${lock?'lock':''} ${now?'now':''}" data-i="${i}"><span class="e">${r.e}</span><span>Salle ${i+1} : ${r.n}<small>${S.cur&&S.cur.room===i?'⏯️ En cours : question '+(S.cur.idx+1)+'/'+S.cur.queue.length:i===6?'👮 Boss : le Commissaire':'Fuite n°'+(i+1)}</small></span><span class="st">${done?'✅':lock?'🔒':'▶️'}</span></button>`}).join('')}</div></div>
- <div class="row"><button class="btn" id="gar">🔧 Garage</button><button class="btn gray" id="home">🏠 Accueil</button></div>`;
- $('#bonus').onclick=training;
+ <div class="row"><button class="btn" id="gar">🔧 Garage</button><button class="btn" id="tst">📝 Test des acquis</button><button class="btn gray" id="home">🏠 Accueil</button></div>
+ ${S.tests.length?`<div class="panel"><h2>📊 Derniers tests</h2>${S.tests.slice(-5).reverse().map(t=>`<div style="font-size:16px;margin:4px 0">${t.date} — <b>${escH(t.name)}</b> : ${t.score}/${t.total} ${t.sent?'✉️':'⏳'}</div>`).join('')}<div style="font-size:13px;color:#adb5bd">✉️ envoyé par e-mail • ⏳ en attente d'envoi</div></div>`:''}`;
+ $('#bonus').onclick=training;$('#tst').onclick=()=>startTest(plan,false);
  main.querySelectorAll('.room').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i<=S.stage)startRoom(i)});
  $('#gar').onclick=()=>garage(null);$('#home').onclick=title}
 
@@ -509,7 +512,7 @@ function roomDone(){hush();SFX.win();const h=Q.haul;
 
 /* ---- Garage ---- */
 let gTab='veh';
-function garage(pending){hush();toTop();const acts=[];const A=f=>{acts.push(f);return acts.length-1};
+function garage(pending){if(pending===6&&!S.testDone){startTest(()=>garage(6),true);return}hush();toTop();const acts=[];const A=f=>{acts.push(f);return acts.length-1};
  const card=(ico,name,desc,btn)=>`<div class="card"><div class="ci">${ico}</div><div class="cb"><b>${name}</b><small>${desc}</small></div>${btn}</div>`;
  const buyBtn=(p,f)=>`<button class="buy" data-a="${A(()=>{if(pay(p)){f();save();garage(pending)}})}" ${can(p)?'':'disabled'}>${ph(p)}</button>`;
  let html='';
@@ -757,6 +760,62 @@ function drawBoss(P){ctx.save();ctx.translate(P.x,P.y);if(P.rot)ctx.rotate(P.rot
  const on=Math.floor((G?G.t:0)*6)%2;ctx.fillStyle=on?'#ff3b3b':'#3b6bff';ctx.fillRect(-w/2+6,-h/2+38,w/2-6,9);ctx.fillStyle=on?'#3b6bff':'#ff3b3b';ctx.fillRect(0,-h/2+38,w/2-6,9);
  ctx.fillStyle='#fff';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('COMMISSAIRE',0,6);ctx.font='26px sans-serif';ctx.fillText('👮',0,30);
  ctx.fillStyle='#212529';ctx.fillRect(-6,-h/2-20,12,26);ctx.restore()}
+
+/* ================= TEST DES ACQUIS ================= */
+const MAIL='david.roulleau@gmail.com';
+const DOMN={o:'Orthographe',m:'Monnaie',x:'Multiplication',g:'Géométrie'};
+const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plainOf=h=>/<svg/.test(h)?'(dessin)':String(h).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+let T=null;
+function startTest(after,gate){hush();toTop();
+ main.innerHTML=`<div class="panel" style="text-align:center"><div class="hero">📝🔐</div><h1>${gate?'Le test du coffre-fort':'Test des acquis'}</h1>
+ <p>${gate?'Avant d\'affronter le Commissaire, le coffre-fort final demande un test !':'Un test pour voir tout ce que tu sais.'} 20 questions, <b>une seule réponse</b> par question, pas d'aide. Prends ton temps.</p>
+ <p>À la fin : 1 💎 toutes les 4 bonnes réponses.</p>
+ <p><b>Écris ton prénom :</b></p><input class="nameIn" id="nm" maxlength="30" autocomplete="off" value="${escH(S.name||'')}" placeholder="Ton prénom">
+ <p id="nmMsg" style="color:#ff8787"></p></div>
+ <button class="btn go big" id="goT">▶️ Commencer le test</button>${gate?'':'<button class="btn gray" id="bkT">⬅ Retour</button>'}`;
+ if(!gate)$('#bkT').onclick=after;
+ $('#goT').onclick=()=>{const n=$('#nm').value.trim();if(n.length<2){$('#nmMsg').textContent='Écris ton prénom pour commencer.';return}
+   S.name=n;save();const L={o:[1,1,2,2,2,3,3,3],m:[1,2,2,3],x:[1,2,3,3],g:[1,2,2,3]};const qs=[];const used=[];
+   for(const d in L)for(const l of L[d]){let q;if(d==='o'){let w;for(let t=0;t<5;t++){w=fromPool('o',l,WORDS);if(!used.includes(w.w))break}used.push(w.w);q=orthoQ(w)}else q=GEN[d](l);qs.push(q)}
+   T={name:n,qs:shuffle(qs),i:0,ans:[],after,gate,t0:Date.now()};showT()}}
+function showT(){toTop();const q=T.qs[T.i];T.lock=false;
+ main.innerHTML=`<div class="panel"><div class="qtop"><span>📝 ${escH(T.name)}</span><span>Question ${T.i+1} / ${T.qs.length}</span></div>
+  <div class="prompt"><span>${q.prompt}</span><button class="ib" id="spk">🔊</button></div><div class="visual">${q.visual||''}</div>
+  <div class="opts ${q.long?'long':''}">${q.options.map((o,k)=>`<button class="opt" data-k="${k}">${o}</button>`).join('')}</div></div>`;
+ $('#spk').onclick=()=>say(q.speak);setTimeout(()=>say(q.speak),250);
+ main.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(T.lock)return;T.lock=true;const k=+b.dataset.k,ok=k===q.answer;
+   T.ans.push({q,k,ok});b.classList.add(ok?'good':'bad');ok?SFX.good():SFX.bad();
+   if(!ok)main.querySelectorAll('.opt')[q.answer].classList.add('good');
+   if(!ok&&q.word)S.rev[q.word]=2;
+   setTimeout(()=>{T.i++;T.i<T.qs.length?showT():endTest()},ok?700:1500)})}
+function endTest(){hush();const by={};for(const a of T.ans){const d=a.q.dom;by[d]=by[d]||[0,0];by[d][1]++;if(a.ok)by[d][0]++}
+ const score=T.ans.filter(a=>a.ok).length,total=T.ans.length,gems=Math.floor(score/4);S.gems+=gems;S.testDone=true;
+ const now=new Date(),date=now.toLocaleDateString('fr-FR')+' '+now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+ const mins=Math.round((Date.now()-T.t0)/60000);
+ const detail=T.ans.map((a,i)=>{const q=a.q;const what=q.dom==='o'?`Mot « ${q.word} »`:plainOf(q.prompt);
+   return `${i+1}. [${DOMN[q.dom]}] ${what} — réponse : ${plainOf(q.options[a.k])} ${a.ok?'✅':'❌ (bonne réponse : '+plainOf(q.correct)+')'}`}).join('\n');
+ const missed=T.ans.filter(a=>!a.ok&&a.q.word).map(a=>a.q.word);
+ const rec={name:T.name,date,score,total,sent:false,id:Date.now(),payload:{
+   _subject:`Le Casse — test de ${T.name} : ${score}/${total}`,_template:'table',_captcha:'false',
+   'Prénom':T.name,'Date':date,'Durée':mins+' min','Score':`${score} / ${total}`,
+   ...Object.fromEntries(Object.keys(DOMN).map(d=>[DOMN[d],by[d]?`${by[d][0]} / ${by[d][1]}`:'—'])),
+   'Mots d\'orthographe ratés':missed.length?missed.join(', '):'aucun','Progression':`Salle ${Math.min(7,S.stage+1)} • niveau police ${(S.pdiff||1).toFixed(2)}`,'Détail':detail}};
+ S.tests.push(rec);S.tests=S.tests.slice(-30);save();hud();SFX.win();
+ const after=T.after;
+ main.innerHTML=`<div class="panel" style="text-align:center"><div class="hero">${score>=16?'🏆':score>=11?'👍':'💪'}</div><h1>Bravo ${escH(T.name)} !</h1>
+  <p style="font-size:30px;font-weight:bold;color:var(--gold)">${score} / ${total}</p>
+  <div class="res">${Object.keys(DOMN).map(d=>`<span>${DOMN[d]}</span><b>${by[d]?by[d][0]+' / '+by[d][1]:'—'}</b>`).join('')}</div>
+  <p>Tu gagnes <b>${gems} 💎</b> !</p>${missed.length?`<p style="font-size:16px">🔁 Les mots ratés vont dans tes « mots à revoir » : ${missed.join(', ')}</p>`:''}
+  <p id="sendMsg" style="font-size:15px;color:#adb5bd">✉️ Envoi des résultats…</p></div>
+  <button class="btn go big" id="nx">${T.gate?'🚨 Affronter le Commissaire !':'🗺️ Retour au plan'}</button>`;
+ $('#nx').onclick=after;sendOutbox(true)}
+async function sendOne(rec){const r=await fetch('https://formsubmit.co/ajax/'+MAIL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(rec.payload)});
+ const j=await r.json().catch(()=>({}));return r.ok&&(j.success===true||j.success==='true')}
+async function sendOutbox(show){const msg=()=>document.getElementById('sendMsg');let okN=0,fail=0;
+ for(const rec of S.tests){if(rec.sent)continue;try{if(await sendOne(rec)){rec.sent=true;okN++}else fail++}catch(e){fail++}}save();
+ if(show&&msg())msg().textContent=fail?'⏳ Résultats pas encore envoyés (pas d\'internet ?). Ils partiront tout seuls à la prochaine ouverture du jeu.':'✅ Résultats envoyés à l\'adulte par e-mail.'}
+setTimeout(()=>{if(S.tests.some(t=>!t.sent))sendOutbox(false)},3000);
 
 /* ================= TOUJOURS EN PORTRAIT ================= */
 let ROT=0;
