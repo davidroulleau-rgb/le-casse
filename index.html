@@ -148,7 +148,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ================= SAUVEGARDE ================= */
 const KEY='casseBanqueSavoir_v1';
-const DEF=()=>({coins:0,bills:0,gems:0,stage:0,car:{armor:0,cannon:0,engine:0},allies:[],cats:[],dogs:[],sound:true,tuto:false,rev:{},cur:null});
+const DEF=()=>({coins:0,bills:0,gems:0,stage:0,car:{armor:0,cannon:0,engine:0},allies:[],cats:[],dogs:[],sound:true,tuto:false,rev:{},cur:null,pdiff:1});
 let S;
 function load(){S=DEF();try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)Object.assign(S,d)}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -420,7 +420,7 @@ function title(){hush();main.innerHTML=`<div class="panel"><div class="hero">�
  $('#play').onclick=()=>{ac();goFS();plan()};
  $('#reset').onclick=e=>{if(e.target.dataset.sure){const snd=S.sound;S=DEF();S.sound=snd;save();hud();title()}else{e.target.dataset.sure=1;e.target.textContent='Sûr ? Tout sera effacé. Touche encore.';e.target.classList.add('red')}}}
 
-const VERSION='Version 8 — 6 décembre 2026';
+const VERSION='Version 9 — 6 décembre 2026';
 function fsOK(){const d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&!window.matchMedia('(display-mode: standalone)').matches}
 function goFS(){try{const d=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement)return;const r=(d.requestFullscreen||d.webkitRequestFullscreen);if(r){const pr=r.call(d);if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){}}
 function saveScreen(){const code=btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({},S,{cur:null})))));
@@ -565,9 +565,9 @@ function gangPower(){let p=S.car.armor+S.car.cannon+S.car.engine;for(const a of 
 const OFFS=[[-72,40],[72,40],[0,96]];
 function startChase(k){hush();$('#chase').classList.remove('hidden');document.body.style.overflow='hidden';resize();
  const boss=k===7;const al=S.allies.filter(a=>a.car>0).map((a,i)=>{const d=ALLIES.find(x=>x.id===a.id);return {...d,car:a.car,off:OFFS[i],x:200+OFFS[i][0],y:240+OFFS[i][1],cd:1+i*.6,hp:CARS[a.car].hp,max:CARS[a.car].hp,flash:0}});
- const PW=gangPower();
- G={k,boss,t:0,dur:boss?Infinity:44+k*3,lives:5,pw:PW,hpM:1+.07*PW,dmgB:Math.max(0,Math.floor((PW-20)/12)),maxP:Math.min(7,([2,2,3,3,4,4][k-1]||2)+Math.floor(PW/10)),bs:225+k*14+Math.min(60,PW*1.5),lastFire:-9,
-   pdT:6,dogEvery:(k>=2||PW>=4)?clamp(11-PW/6,4.5,11):Infinity,maxDogs:Math.min(3,1+Math.floor(PW/15)),catCh:(k>=3||PW>=12)?Math.min(.6,.15+PW/80):0,
+ const PW=gangPower(),D=clamp(S.pdiff||1,.6,1.8);
+ G={k,boss,t:0,dur:boss?Infinity:44+k*3,lives:5,pw:PW,D,live:1,lastHit:0,hpM:(1+.07*PW)*D,dmgB:Math.max(0,Math.floor((PW-20)/12)+(D>=1.5?1:0)-(D<.8?1:0)),maxP:clamp(Math.round((([2,2,3,3,4,4][k-1]||2)+Math.floor(PW/10))*(D<1?D:1+(D-1)*.6)),1,8),bs:(225+k*14+Math.min(60,PW*1.5))*(.85+.15*D),gap:D<1?1.1:.75,lastFire:-9,
+   pdT:6,dogEvery:(k>=2||PW>=4)?clamp((11-PW/6)/D,4,14):Infinity,maxDogs:Math.min(3,1+Math.floor(PW/15)),catCh:(k>=3||PW>=12)?Math.min(.6,.15+PW/80):0,
    p:{x:200,y:240,hp:carMaxHp(S.car.armor),max:carMaxHp(S.car.armor),type:0,inv:0,pass:[],pcd:1,aim:Math.PI/2,flash:0},
    allies:al,police:[],shots:[],balls:[],dogs:[],parts:[],texts:[],scroll:0,spawnT:1.2,fireCd:0,
    cats:S.cats.map(t=>({t,cd:0})),dogT:S.dogs.map((t,i)=>2+i*1.3),kills:0,loot:0,over:null,endT:0,paused:false,bossRef:null,
@@ -577,15 +577,16 @@ function startChase(k){hush();$('#chase').classList.remove('hidden');document.bo
  if(!S.tuto)overlay(`<div class="hero">🕹️💥</div><h2>Comment jouer</h2><p>🕹️ <b>Le rond jaune</b> : pose ton doigt et tourne autour pour conduire.</p><p>💥 <b>TIRE</b> : garde le doigt appuyé pour tirer avec ton canon.</p><p>🔴 La police tire toutes les 5 secondes : quand tu vois <b>« ! »</b>, bouge pour esquiver la boule rouge !</p>`,
    [['🚗 Partir !','go',()=>{S.tuto=true;save();closeOv()}]]);
  else if(boss)overlay(`<div class="hero">👮🚛</div><h2>Le Commissaire !</h2><p>Son camion blindé est très solide et tire 3 boules à la fois. Mets-le en panne pour atteindre la cachette !</p>`,[['💪 C\'est parti !','go',closeOv]]);
- else overlay(`<div class="hero">🚨</div><h2>Fuite n°${k}</h2><p>Tiens ${G.dur} secondes jusqu'à la cachette. Chaque véhicule de police en panne rapporte du butin !</p><p style="font-size:16px">💪 Force de ton gang : <b>${PW}</b> — la police s'adapte : ${policeLevel()}</p>`,[['🚗 Go !','go',closeOv]])}
+ else overlay(`<div class="hero">🚨</div><h2>Fuite n°${k}</h2><p>Tiens ${G.dur} secondes jusqu'à la cachette. Chaque véhicule de police en panne rapporte du butin !</p><p style="font-size:16px">💪 Force de ton gang : <b>${PW}</b> — la police sort : ${policeLevel()}</p><p style="font-size:16px">👮 Niveau de la police : <b>${diffLabel(D)}</b><br><small>Il s'adapte à toi : plus tu gagnes facilement, plus il monte. Si tu perds, il baisse.</small></p>`,[['🚗 Go !','go',closeOv]])}
 function overlay(html,btns){G.paused=true;const o=$('#cov');o.innerHTML=`<div class="ov"><div class="panel">${html}<div class="row" style="margin-top:10px">${btns.map((b,i)=>`<button class="btn ${b[1]}" data-i="${i}">${b[0]}</button>`).join('')}</div></div></div>`;
  o.querySelectorAll('button').forEach(b=>b.onclick=()=>btns[+b.dataset.i][2]())}
 function closeOv(){$('#cov').innerHTML='';if(G){G.paused=false;last=performance.now()}}
 function pauseMenu(){overlay('<h2>⏸ Pause</h2>',[['▶️ Reprendre','go',closeOv],['🗺️ Quitter','gray',()=>exitChase(plan)]])}
 function exitChase(next){cancelAnimationFrame(raf);G=null;firing=false;$('#cov').innerHTML='';$('#chase').classList.add('hidden');document.body.style.overflow='';next()}
 
+function diffLabel(D){return D<.8?'⭐ calme':D<1.05?'⭐⭐ normal':D<1.35?'⭐⭐⭐ costaud':D<1.6?'⭐⭐⭐⭐ très costaud':'⭐⭐⭐⭐⭐ redoutable'}
 function policeLevel(){const l=['🚓'];if(G.k>=2||G.pw>=5)l.push('🏍️');if(G.k>=3||G.pw>=10)l.push('🚐');if(G.k>=4||G.pw>=18)l.push('🛡️ blindés');if(G.k>=5||G.pw>=24)l.push('🚁');if(G.dogEvery<Infinity)l.push('🐕‍🦺');if(G.catCh>0)l.push('🐈');return l.join(' ')}
-function spawnPolice(type){const d=PT[type];const hp=type==='boss'?Math.round(110*(1+.035*G.pw)):Math.max(1,Math.round(d.hp*G.hpM));
+function spawnPolice(type){const d=PT[type];const hp=type==='boss'?Math.round(110*(1+.035*G.pw)*G.D):Math.max(1,Math.round(d.hp*G.hpM*G.live));
   const P={type,w:d.w,h:d.h,hp,max:hp,spd:d.spd,x:R(90,310),y:H+60,ty:type==='boss'?485:R(440,535),tx:R(90,310),
   fireT:type==='boss'?3:2.5+Math.random()*2.5,aim:false,down:false,rot:0,hitT:0,smokeT:0,catCd:0,
   cat:['car','van','tank'].includes(type)&&Math.random()<G.catCh};
@@ -607,8 +608,8 @@ function hurtAlly(a,dmg){if(catBlock(a.x,a.y))return;a.hp-=dmg;a.flash=.25;SFX.h
  if(a.hp<=0){SFX.boom();puff(a.x,a.y,16,['#adb5bd','#495057','#ffa94d'],160,[5,12]);txt(a.x,a.y-30,`${a.name} est à pied ! 🚶`,'#fff',16);G.allies=G.allies.filter(x=>x!==a)}}
 function hurtPlayer(dmg){const p=G.p;if(p.inv>0||G.over)return;
  if(catBlock(p.x,p.y))return;
- p.hp-=dmg;p.flash=.25;p.inv=.5;SFX.hit();puff(p.x,p.y,6,['#ffa94d','#fff'],100,[3,7]);if(p.hp<=0)breakCar()}
-function breakCar(){const p=G.p;SFX.boom();puff(p.x,p.y,24,['#adb5bd','#495057','#ffa94d','#ffd43b'],200,[6,16]);txt(p.x,p.y-20,'BOUM !','#ff6b6b',28);G.lives--;
+ p.hp-=dmg;p.flash=.25;p.inv=.5;G.lastHit=G.t;SFX.hit();puff(p.x,p.y,6,['#ffa94d','#fff'],100,[3,7]);if(p.hp<=0)breakCar()}
+function breakCar(){const p=G.p;G.live=Math.max(.7,G.live-.1);SFX.boom();puff(p.x,p.y,24,['#adb5bd','#495057','#ffa94d','#ffd43b'],200,[6,16]);txt(p.x,p.y-20,'BOUM !','#ff6b6b',28);G.lives--;
  if(G.lives<=0){G.over='lose';G.endT=1.4;return}
  if(G.allies.length){G.allies.sort((a,b)=>CARS[b.car].hp-CARS[a.car].hp);const a=G.allies.shift();p.type=a.car;p.max=p.hp=CARS[a.car].hp;p.x=a.x;p.y=a.y;p.pass.push(a);
    txt(p.x,p.y-50,`Tu montes avec ${a.name} ${a.face} !`,'#fff',17)}
@@ -616,7 +617,7 @@ function breakCar(){const p=G.p;SFX.boom();puff(p.x,p.y,24,['#adb5bd','#495057',
  p.inv=2}
 
 function loop(now){raf=requestAnimationFrame(loop);let dt=Math.min(.05,(now-last)/1000);last=now;if(!G)return;if(!G.paused)update(dt);draw()}
-function update(dt){const p=G.p;G.t+=dt;G.scroll=(G.scroll+300*dt)%60;
+function update(dt){const p=G.p;G.t+=dt;if(G.t-G.lastHit>15){G.lastHit=G.t;G.live=Math.min(1.25,G.live+.05)}G.scroll=(G.scroll+300*dt)%60;
  for(const tr of G.trees){tr.y+=300*dt;if(tr.y>H+30){tr.y-=H+60}}
  if(G.over){G.endT-=dt;stepFx(dt);if(G.endT<=0)endChase();return}
  // déplacement
@@ -637,7 +638,7 @@ function update(dt){const p=G.p;G.t+=dt;G.scroll=(G.scroll+300*dt)%60;
  // police
  if(!G.boss||!G.bossRef.down){G.spawnT-=dt;const alive=G.police.filter(P=>!P.down&&!P.dead&&P.type!=='boss'&&P.type!=='pdog').length;const lim=G.boss?2+Math.floor(G.pw/20):G.maxP;
    if(G.spawnT<=0&&alive<lim&&G.t<G.dur-3){const k=G.k,pw=G.pw,pool=['car','car'];if(k>=2||pw>=5)pool.push('moto');if(k>=3||pw>=10)pool.push('van');if(k>=4||pw>=18)pool.push('tank');
-     if((k>=5||pw>=24)&&!G.police.some(P=>P.type==='heli'&&!P.down))pool.push('heli','heli');spawnPolice(pick(pool));G.spawnT=G.boss?4:2.2}
+     if((k>=5||pw>=24)&&!G.police.some(P=>P.type==='heli'&&!P.down))pool.push('heli','heli');spawnPolice(pick(pool));G.spawnT=(G.boss?4:2.2)/G.live}
    G.pdT-=dt;if(G.pdT<=0&&G.t<G.dur-3){G.pdT=G.dogEvery;if(G.police.filter(P=>P.type==='pdog'&&!P.dead).length<G.maxDogs){spawnPolice('pdog');txt(200,H-40,'🐕‍🦺 Chien policier !','#ff8787',16)}}}
  for(const P of G.police){P.hitT=Math.max(0,P.hitT-dt);P.catCd-=dt;
    if(P.type==='pdog'){if(P.dead)continue;if(P.tgt!==p&&!G.allies.includes(P.tgt))P.tgt=p;const T=P.tgt,dx=T.x-P.x,dy=T.y-P.y,dd=Math.hypot(dx,dy);
@@ -645,7 +646,7 @@ function update(dt){const p=G.p;G.t+=dt;G.scroll=(G.scroll+300*dt)%60;
    if(P.down){P.y+=260*dt;P.x+=P.vx*dt;P.rot=clamp(P.rot+P.spin*dt,-1.3,1.3);P.smokeT-=dt;if(P.smokeT<=0){P.smokeT=.12;G.parts.push({x:P.x,y:P.y,vx:R(-20,20),vy:-40,life:.9,max:1,r:R(6,12),col:'#adb5bd'})}continue}
    const dx=P.tx-P.x,dy=P.ty-P.y,dd=Math.hypot(dx,dy);if(dd<8){P.tx=P.type==='boss'?R(110,290):P.type==='heli'?R(40,360):R(80,320);P.ty=P.type==='boss'?R(470,505):P.type==='heli'?R(400,500):R(440,540)}else{P.x+=dx/dd*P.spd*dt;P.y+=dy/dd*Math.max(P.spd,140)*dt}
    P.fireT-=dt;if(P.fireT<=1&&!P.aim&&P.y<H){P.aim=true;P.tgt=pickTarget()}
-   if(P.fireT<=0&&G.t-G.lastFire<.75){P.fireT=.25}
+   if(P.fireT<=0&&G.t-G.lastFire<G.gap/G.live){P.fireT=.25}
    if(P.fireT<=0){P.aim=false;P.fireT=P.type==='heli'?4:5;G.lastFire=G.t;let T=P.tgt||p;if(T!==p&&!G.allies.includes(T))T=p;if(P.y<H){const a0=Math.atan2(T.y-P.y,T.x-P.x);const angs=P.type==='boss'?[-.28,0,.28]:[0];
      for(const da of angs)G.balls.push({x:P.x,y:P.y-P.h/2,vx:Math.cos(a0+da)*G.bs,vy:Math.sin(a0+da)*G.bs,r:P.type==='boss'?11:9,dmg:(P.type==='boss'?3:2)+G.dmgB});tone(150,.12,'square',.02)}}}
  G.police=G.police.filter(P=>!P.dead&&!(P.down&&P.y>H+120));
@@ -660,7 +661,8 @@ function update(dt){const p=G.p;G.t+=dt;G.scroll=(G.scroll+300*dt)%60;
  if(!G.boss&&G.t>=G.dur){G.over='win';G.endT=1.2;txt(p.x,p.y-60,'SEMÉS ! 🏁','#8ce99a',30);SFX.win()}}
 function stepFx(dt){for(const q of G.parts){q.x+=q.vx*dt;q.y+=q.vy*dt+120*dt;q.life-=dt}G.parts=G.parts.filter(q=>q.life>0);
  for(const t of G.texts){t.y-=40*dt;t.life-=dt}G.texts=G.texts.filter(t=>t.life>0)}
-function endChase(){const g=G;if(g.over==='win'){SFX.win();if(g.k>S.stage)S.stage=g.k;save();hud();
+function endChase(){const g=G;const adj=g.over==='win'?[0,-.06,0,.03,.08,.15][g.lives]:-.15;S.pdiff=clamp((S.pdiff||1)+adj,.6,1.8);save();
+ if(g.over==='win'){SFX.win();if(g.k>S.stage)S.stage=g.k;save();hud();
    if(g.boss){exitChase(ending);return}
    overlay(`<div class="hero">🏁🦊</div><h2>Tu les as semés !</h2><p>Voitures de police en panne : <b>${g.kills}</b><br>Butin de la fuite : <b>+${g.loot} 🪙${g.lootB?' +'+g.lootB+' 💵':''}</b></p>`,[['🗺️ Salle suivante','go',()=>exitChase(plan)]])}
  else overlay(`<div class="hero">🚔</div><h2>Arrêté !</h2><p>La police t'a rattrapé… mais ton butin est gardé ! Améliore ta voiture au garage et retente.</p>`,
