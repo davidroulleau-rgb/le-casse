@@ -420,7 +420,7 @@ function title(){hush();main.innerHTML=`<div class="panel"><div class="hero">�
  $('#play').onclick=()=>{ac();goFS();plan()};
  $('#reset').onclick=e=>{if(e.target.dataset.sure){const snd=S.sound;S=DEF();S.sound=snd;save();hud();title()}else{e.target.dataset.sure=1;e.target.textContent='Sûr ? Tout sera effacé. Touche encore.';e.target.classList.add('red')}}}
 
-const VERSION='Version 7 — 6 décembre 2026 (toujours en portrait)';
+const VERSION='Version 8 — 6 décembre 2026';
 function fsOK(){const d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&!window.matchMedia('(display-mode: standalone)').matches}
 function goFS(){try{const d=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement)return;const r=(d.requestFullscreen||d.webkitRequestFullscreen);if(r){const pr=r.call(d);if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){}}
 function saveScreen(){const code=btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({},S,{cur:null})))));
@@ -438,12 +438,12 @@ function saveScreen(){const code=btoa(unescape(encodeURIComponent(JSON.stringify
    catch(e){$('#msg').textContent='❌ Ce code ne marche pas. Vérifie que tu l\'as copié en entier.'}};
  $('#bk').onclick=title}
 function plan(){hush();toTop();
- main.innerHTML=`<div class="panel"><h2>🗺️ Le plan de la banque</h2><p style="font-size:16px">Chaque salle = 6 questions, puis le garage, puis la fuite ! La dernière fuite : le Commissaire et son camion blindé.</p>
- <div class="rooms">${ROOMS.map((r,i)=>{const done=i<S.stage,now=i===S.stage,lock=i>S.stage;
-   return `<button class="room ${lock?'lock':''} ${now?'now':''}" data-i="${i}"><span class="e">${r.e}</span><span>Salle ${i+1} : ${r.n}<small>${S.cur&&S.cur.room===i?'⏯️ En cours : question '+(S.cur.idx+1)+'/'+S.cur.queue.length:i===6?'👮 Boss : le Commissaire':'Fuite n°'+(i+1)}</small></span><span class="st">${done?'✅':lock?'🔒':'▶️'}</span></button>`}).join('')}</div></div>
- <div class="panel"><h2>🎰 Coffre bonus</h2><p style="font-size:16px">Des questions sans fin pour gagner autant de butin que tu veux. Série de 5 bonnes réponses = +1 💵 bonus !</p>
+ main.innerHTML=`<div class="panel"><h2>🎰 Coffre bonus</h2><p style="font-size:16px">Des questions sans fin : tu gagnes du butin tant que tu ne touches pas ⏹ STOP. Série de 5 bonnes réponses = +1 💵 bonus !</p>
  ${Object.keys(S.rev).length?`<div class="revbox">🔁 Mots à revoir (2 bonnes réponses de suite pour les réussir) : <b>${Object.keys(S.rev).join(', ')}</b></div>`:''}
  <button class="btn go big" id="bonus" style="margin-top:10px">🎰 Ouvrir le coffre bonus</button></div>
+ <div class="panel"><h2>🗺️ Le plan de la banque</h2><p style="font-size:16px">Chaque salle = 6 questions, puis le garage, puis la fuite ! La dernière fuite : le Commissaire et son camion blindé.</p>
+ <div class="rooms">${ROOMS.map((r,i)=>{const done=i<S.stage,now=i===S.stage,lock=i>S.stage;
+   return `<button class="room ${lock?'lock':''} ${now?'now':''}" data-i="${i}"><span class="e">${r.e}</span><span>Salle ${i+1} : ${r.n}<small>${S.cur&&S.cur.room===i?'⏯️ En cours : question '+(S.cur.idx+1)+'/'+S.cur.queue.length:i===6?'👮 Boss : le Commissaire':'Fuite n°'+(i+1)}</small></span><span class="st">${done?'✅':lock?'🔒':'▶️'}</span></button>`}).join('')}</div></div>
  <div class="row"><button class="btn" id="gar">🔧 Garage</button><button class="btn gray" id="home">🏠 Accueil</button></div>`;
  $('#bonus').onclick=training;
  main.querySelectorAll('.room').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i<=S.stage)startRoom(i)});
@@ -454,15 +454,15 @@ let Q=null;
 function buildQs(p){const used=[];return p.map(([d,l])=>{const q=d==='o'?ortho(l,used):GEN[d](l);if(q.word)used.push(q.word);return q})}
 function saveRoom(){if(Q&&Q.train)return;S.cur=Q?{room:Q.room,queue:Q.queue,idx:Q.idx,haul:Q.haul}:null;save()}
 function startRoom(i){if(S.cur&&S.cur.room===i&&S.cur.idx<S.cur.queue.length){Q=Object.assign({lock:false},S.cur)}else{Q={room:i,queue:buildQs(ROOMS[i].p),idx:0,haul:{c:0,b:0,g:0},lock:false};saveRoom()}showQ()}
-function showQ(){toTop();const q=Q.queue[Q.idx];Q.lock=false;const r=Q.train?{e:'🎰'}:ROOMS[Q.room];
- main.innerHTML=`<div class="panel"><div class="qtop"><span>${r.e} ${Q.train?'Coffre bonus':'Salle '+(Q.room+1)}${q.rev?'<span class="revtag">🔁 à revoir</span>':''}</span>
+function showQ(){toTop();const q=Q.queue[Q.idx];Q.lock=false;const r=Q.train?(Q.from!==null?ROOMS[Q.from]:{e:'🎰'}):ROOMS[Q.room];
+ main.innerHTML=`<div class="panel"><div class="qtop"><span>${r.e} ${Q.train?(Q.from!==null?'Salle '+(Q.from+1)+' — pillage':'Coffre bonus'):'Salle '+(Q.room+1)}${q.rev?'<span class="revtag">🔁 à revoir</span>':''}</span>
    ${Q.train?`<span>🔥 série ${Q.streak} • ${Q.n} bonnes</span>`:`<span class="dots">${Q.queue.map((_,k)=>`<span class="dot ${k<Q.idx?'ok':k===Q.idx?'cur':''}"></span>`).join('')}</span>`}
    <span class="rew">${q.missed?'—':REW[q.lvl][0]}</span></div>
   <div class="prompt"><span>${q.prompt}</span><button class="ib" id="spk">🔊</button></div>
   <div class="visual">${q.visual||''}</div>
   <div class="opts ${q.long?'long':''}">${q.options.map((o,k)=>`<button class="opt" data-k="${k}">${o}</button>`).join('')}</div>
   <div class="expl hidden" id="expl"></div></div>
-  <div class="row" style="margin-top:30px"><button class="btn gray" id="quit" style="font-size:15px;padding:8px 14px">${Q.train?'⏹ Arrêter':'⬅ Plan'}</button></div>`;
+  <div class="row" style="margin-top:30px"><button class="btn gray" id="quit" style="font-size:15px;padding:8px 14px">${Q.train?'⏹ STOP':'⬅ Plan'}</button></div>`;
  $('#spk').onclick=()=>say(q.speak);$('#quit').onclick=e=>{const b=e.currentTarget;if(Q.train){trainEnd();return}if(b.dataset.sure){hush();plan()}else{b.dataset.sure=1;b.textContent='Sûr ? Touche encore (tu reprendras ici)'}};
  main.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.k,b));
  setTimeout(()=>say(q.speak),250)}
@@ -483,19 +483,21 @@ function answer(k,btn){if(Q.lock||btn.disabled)return;const q=Q.queue[Q.idx];
          if(Q.train)Q.pend.push({q:c,in:2});else Q.queue.splice(Math.min(Q.idx+3,Q.queue.length),0,c)}}
      save();saveRoom()}}}
 /* ---- Coffre bonus : questions sans fin ---- */
-function training(){Q={train:true,queue:[],idx:0,haul:{c:0,b:0,g:0},lock:false,n:0,streak:0,pend:[]};Q.queue.push(genTrain());showQ()}
+function training(room){Q={train:true,from:(typeof room==='number')?room:null,queue:[],idx:0,haul:{c:0,b:0,g:0},lock:false,n:0,streak:0,pend:[]};Q.queue.push(genTrain());showQ()}
 function genTrain(){for(const p of Q.pend)p.in--;const i=Q.pend.findIndex(p=>p.in<=0);if(i>=0)return Q.pend.splice(i,1)[0].q;
- const maxL=Math.min(3,1+Math.floor(S.stage/2));const l=R(1,maxL);const d=pick(['o','o','m','x','g']);
+ let d,l;if(Q.from!==null){[d,l]=pick(ROOMS[Q.from].p)}else{const maxL=Math.min(3,1+Math.floor(S.stage/2));l=R(1,maxL);d=pick(['o','o','m','x','g'])}
  const used=Q.queue.slice(-8).map(x=>x.word).filter(Boolean);return d==='o'?ortho(l,used):GEN[d](l)}
 function trainEnd(){hush();const h=Q.haul;main.innerHTML=`<div class="panel" style="text-align:center"><div class="hero">🎰💰</div><h1>Coffre bonus</h1>
  <p>Bonnes réponses : <b>${Q.n}</b><br>Butin : <b>${h.c} 🪙 &nbsp; ${h.b} 💵 &nbsp; ${h.g} 💎</b></p></div>
- <div class="row"><button class="btn go" id="again">🔁 Encore</button><button class="btn" id="gar">🔧 Garage</button><button class="btn gray" id="pl">🗺️ Plan</button></div>`;
- $('#again').onclick=training;$('#gar').onclick=()=>garage(null);$('#pl').onclick=plan}
+ ${Q.from!==null?`<button class="btn red big" id="gar">🔧 Garage, puis la fuite !</button><div class="row"><button class="btn go" id="again">🔁 Continuer à piller</button></div>`
+  :`<div class="row"><button class="btn go" id="again">🔁 Encore</button><button class="btn" id="gar">🔧 Garage</button><button class="btn gray" id="pl">🗺️ Plan</button></div>`}`;
+ const fr=Q.from;$('#again').onclick=()=>training(fr);$('#gar').onclick=()=>garage(fr);if($('#pl'))$('#pl').onclick=plan}
 function roomDone(){hush();SFX.win();const h=Q.haul;
  main.innerHTML=`<div class="panel" style="text-align:center"><div class="hero">🔓💰</div><h1>Coffre ouvert !</h1>
  <p>Butin de la salle : <b>${h.c} 🪙 &nbsp; ${h.b} 💵 &nbsp; ${h.g} 💎</b></p>
- <p>🚨 Les sirènes ! La police arrive. Passe vite au garage pour préparer ta fuite.</p></div>
- <button class="btn go big" id="g">🔧 Aller au garage</button>`;$('#g').onclick=()=>garage(Q.room)}
+ <p>Tu peux continuer à piller cette salle autant que tu veux : les questions continuent jusqu'à ce que tu touches ⏹ STOP. Ensuite, garage et fuite !</p></div>
+ <button class="btn go big" id="loot">💰 Continuer à piller la salle</button>
+ <button class="btn red big" id="g">🚨 Fuir maintenant (garage)</button>`;const rm=Q.room;$('#g').onclick=()=>garage(rm);$('#loot').onclick=()=>training(rm)}
 
 /* ---- Garage ---- */
 let gTab='car';
